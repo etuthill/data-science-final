@@ -8,6 +8,7 @@ output: html_document
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
+library(rsample)
 ```
 
 ```{r}
@@ -29,14 +30,84 @@ df_ceta <-
       is.na(death_age) ~ 2017 - as.numeric(birthYear)
   ))
 
-df_ceta %>%  
-  ggplot() +
-  geom_point(aes(current_age, transfer_count, 
-                 color = "Currently Living"), na.rm = TRUE) +
-  geom_point(aes(death_age, transfer_count, color = "Dead"), na.rm = TRUE)
-
-
-
-
 
 ```
+
+```{r}
+
+df_ceta %>%  
+  filter(status %in% c("Alive", "Died")) %>% 
+  ggplot() +
+  geom_jitter(aes(transfer_count, current_age), width = 0.25, 
+              height = 0.1, na.rm = TRUE) +
+  geom_jitter(aes(transfer_count, death_age), width = 0.25, height = 0.1, 
+              na.rm = TRUE) +
+  facet_wrap(~status)
+
+```
+
+```{r}
+
+df_ceta %>%  
+  filter(status == "Died") %>% 
+  ggplot(
+    aes(factor(transfer_count), death_age), na.rm = TRUE) +
+  geom_boxplot() 
+```
+
+```{r}
+df_transfer_years <- 
+  df_ceta %>% 
+  mutate(
+    # \\d{4} - looks for a 4 digit year
+    # (?!.*\\d{4}) -  make sure 4 digits (\\d{4}) doesn't happen 
+    # anywhere (.*) in the string afterward (?!). Intention is 
+    # to pull the last occurance of 4 digits since transfers are 
+    # chronological in order.
+    last_transfer_year = str_extract(transfers, "\\d{4}(?!.*\\d{4})")
+  )
+
+df_transfer_years <- 
+  df_transfer_years %>% 
+  mutate(
+    years_after_transfer = as.numeric(statusYear) - 
+      as.numeric(last_transfer_year)
+  )
+
+df_transfer_years %>% 
+  filter(status == "Died", !is.na(years_after_transfer)) %>% 
+  summarize(
+    median_years = median(years_after_transfer),
+    mean_years = mean(years_after_transfer)
+  )
+```
+
+```{r}
+
+# pulled from monte carlo assignment
+set.seed(101)
+
+df_transfer_boot <- 
+  df_transfer_years %>% 
+  filter(status == "Died") %>%
+  filter(!is.na(years_after_transfer)) %>% 
+  bootstraps(times = 1000) %>% 
+  mutate(
+    median_years = map_dbl(
+      splits,
+      function(split_df) {
+        analysis(split_df) %>% 
+          summarize(median_years = median(years_after_transfer)) %>% 
+          pull(median_years)
+      }
+    )
+  )
+
+df_transfer_boot %>% 
+  summarise(
+    ci_lower = quantile(median_years, 0.025),
+    ci_upper = quantile(median_years, 0.975)
+  )
+```
+
+Guiding question: How are transfers related to lifespan?
