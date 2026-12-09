@@ -11,10 +11,32 @@ library(tidyverse)
 ```
 
 ```{r}
-df_beluga <- read_csv("allCetaceanData.csv") %>% 
-  distinct() 
+df_ceta <- read_csv("allCetaceanData.csv")
 
-view(df_beluga)
+df_ceta <-
+  df_ceta %>%
+    mutate(
+      transfer_count = str_count(transfers, " to "), 
+      transfer_count = replace_na(transfer_count, 0),
+    ) %>%
+  separate(
+    statusDate, into = c("statusYear", "statusMonth", "statusDay"), sep = "-") %>%
+  mutate(
+    death_age =  as.numeric(statusYear) - as.numeric(birthYear)
+  ) %>%
+  mutate(
+    current_age = case_when(
+      is.na(death_age) ~ 2017 - as.numeric(birthYear)
+  ))
+
+df_ceta %>%  
+  ggplot() +
+  geom_point(aes(current_age, transfer_count, 
+                 color = "Currently Living"), na.rm = TRUE) +
+  geom_point(aes(death_age, transfer_count, color = "Dead"), na.rm = TRUE)
+
+
+
 
 
 ```
