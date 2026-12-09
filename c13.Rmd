@@ -11,14 +11,68 @@ library(tidyverse)
 ```
 
 ```{r}
+df_beluga <- read_csv("cetabase-dolphin-timeline.csv") %>% 
+  distinct() %>% 
+  filter(Species == "Beluga") %>% 
+  filter(!str_detect(Date, "^x")) %>% 
+  filter(Event != "Stillborn", Event != "Unknown") %>%
+  separate(Date, into = c("Year", "Month", "Day"), 
+           sep = "-", extra = "merge", fill = "right") %>% 
+  separate(Location, into = c("Location_from", "Location_to"), 
+           sep = "&\\+", fill = "right")
 
-df_dolphins <- read_csv("cetabase-dolphin-timeline.csv") %>%
-  distinct() %>%
-  filter(!str_detect(Date, "^x")) %>%
-  separate(Date, into = c("Year", "Month", "Day"),
-           sep = "-", extra = "merge", fill = "right") %>%
-  separate(Location, into = c("Location_from", "Location_to"),
-           sep = "\\s*&\\+\\s*", fill = "right") 
-view(df_dolphins)
+# kill spaces
+df_beluga <-
+  df_beluga %>%
+  mutate(
+  Location_from = str_remove_all(Location_from, " "),
+  Location_to = str_remove_all(Location_to, " "),
+  Year = str_remove_all(Year, "~ ")
+  )
+
+df_beluga <-
+  df_beluga %>%
+  filter(Year > 1968) %>%
+  mutate(
+    ID = str_c(Sex, Name, sep=",")
+  )
+
+duplicate_belugas <- 
+  df_beluga %>%
+    group_by(ID) %>%
+    summarize(
+      births = sum(births = sum(Event == "Birth")),
+      deaths = sum(deaths = sum(Event == "Death"))) %>%
+    filter(births > 1 | deaths > 1)
+
+  
+view(duplicate_belugas)
+
+df_beluga_transfers <-
+  df_beluga %>%
+    group_by(ID) %>%
+      summarize(transfers = sum(Event == "Transport"))
+
+view(df_beluga_transfers)
+
+view(df_beluga)
+```
+
+```{r}
+df_beluga <-  
+  df_ceta %>% 
+  arrange(Name,Year) 
+df_beluga %>%  
+  filter(Event == "Birth") %>% 
+  ggplot(aes(Location_from)) + 
+  geom_bar() + 
+  coord_flip() 
+
+df_beluga %>%  
+  filter(Event == "Death") %>% 
+  ggplot(aes(Location_from)) + 
+  geom_bar() + 
+  coord_flip() 
+
 
 ```
