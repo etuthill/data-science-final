@@ -9,10 +9,15 @@ output: html_document
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
 library(rsample)
+library(readr)
 ```
 
 ```{r}
-df_ceta <- read_csv("allCetaceanData.csv")
+guess_encoding("allCetaceanData.csv")
+df_ceta <- read_csv(
+  "allCetaceanData.csv",
+  locale = locale(encoding = "ISO-8859-2")
+  )
 
 df_ceta <-
   df_ceta %>%
@@ -80,6 +85,7 @@ df_transfer_years %>%
     median_years = median(years_after_transfer),
     mean_years = mean(years_after_transfer)
   )
+view(df_ceta)
 ```
 
 ```{r}
@@ -108,6 +114,14 @@ df_transfer_boot %>%
     ci_lower = quantile(median_years, 0.025),
     ci_upper = quantile(median_years, 0.975)
   )
+```
+```{r}
+df_ceta %>% 
+  filter(status %in% c("Died"), acquisition != "Unknown", species %in% c("Beluga","Killer Whale; Orca"), death_age >= 0) %>%
+  ggplot() +
+  geom_jitter(aes(transfer_count, death_age,color = species), width = 0.25, height = 0.1, 
+              na.rm = TRUE) +
+  facet_wrap(~acquisition)
 ```
 
 Guiding question: How are transfers related to lifespan?
