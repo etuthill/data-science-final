@@ -24,12 +24,12 @@ When Marineland Canada closed in 2024, 30 beluga whales were stranded at the fac
 
 We found a dataset that is a census for cetaceans in captivity. It comes from the Captive Cetacean Database which is a database that keeps track of dolphins, belugas, and orcas (Amber Thomas, 2017). It tracks pregnancies which include live births, miscarriages, losses, and unknown outcomes. It keeps track of what cetaceans are surviving and how many have died (CetaBase, 2026).
 
-Upon further investigation, we decided to go with an altered version of this dataset, on TidyTuesday, which is based off an article from The Pudding which utilized a tidied version of the raw Ceta-Base data which was created by Amber Thomas (Amber Thomas, 2017). While the original dataset contains global information about cetaceans, this truncated data set only contains cetaceans in captivity in the United States.
+Upon further investigation, we decided to go with an altered version of this dataset, on TidyTuesday, which is based off an article from The Pudding which utilized a tidied version of the raw Ceta-Base data which was created by Amber Thomas (Amber Thomas, 2017). While the original dataset contains global information about cetaceans, this truncated data set only contains cetaceans in captivity in the United States. This changes our data to be a sample of the entire captive cetacean population, instead of being a census like the original full data set is.
 
 **Data Set**
 
 | Header | Description | Data Type |
-|------------------|-------------------------------------|------------------|
+|------------------|------------------------------------|------------------|
 | species | The common name for an individual animal's species (e.g., Bottlenose, Killer whale; orca etc.) | text |
 | id | One or more individual identification numbers assigned to an animal. Note: Not all individual animals have an ID number. If an animal has no number, it is denoted as NA. | text |
 | name | An individual animal's name. Some animals have been known by more than one name. Where possible, the additional name(s) are noted in Notes. | text |
