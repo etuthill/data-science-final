@@ -12,10 +12,21 @@ library(rsample)
 library(readr)
 ```
 
+**Guiding Question**
+
+What is the relationship between number of transfers and lifespan of cetaceans in captivity?
+
+**Motivation**
+
+**Data Set**
+
+
+**Background Information**
+
+
 **Data Cleaning**
 
-Due the encoding of the csv not being what R expected, we used the readr package to figure out what encoding method was used. We used this information to read the file to ensure that we could view the data. 
-Before using our data, there was a fair bit of cleaning we had to do. First, there was no direct count of the number of transfers, so we had to determine a way to extract that from the list of transfers. Since transfers was a column of it own, and we found that it was standard for transfers to be separated by the word " to ", we were able to use str_count() to count the number of occurrences. We also determined that status date is the column used for death date on cetacean's that are not alive and still in captivity, so separated that column out so we could used the death year to determine the death age. Additionally, we used the listed birth year and the year the dataset was collected, 2017, to determine the age of dolphins that are still alive. Finally, we knew that we were likely going to do some analysis on Belugas, so we're standardized the name formatting so that it could be easily called.
+Due the encoding of the csv not being what R expected, we used the readr package to figure out what encoding method was used. We used this information to read the file to ensure that we could view the data. Before using our data, there was a fair bit of cleaning we had to do. First, there was no direct count of the number of transfers, so we had to determine a way to extract that from the list of transfers. Since transfers was a column of it own, and we found that it was standard for transfers to be separated by the word " to ", we were able to use str_count() to count the number of occurrences. We also determined that status date is the column used for death date on cetacean's that are not alive and still in captivity, so separated that column out so we could used the death year to determine the death age. Additionally, we used the listed birth year and the year the dataset was collected, 2017, to determine the age of dolphins that are still alive. Finally, we knew that we were likely going to do some analysis on Belugas, so we're standardized the name formatting so that it could be easily called.
 
 ```{r}
 guess_encoding("allCetaceanData.csv")
@@ -59,6 +70,8 @@ df_ceta <-
     )
   )
 ```
+
+**EDA Analysis**
 
 **Lifespan and Number of Transfers**
 
