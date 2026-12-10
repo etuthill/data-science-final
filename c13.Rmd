@@ -29,7 +29,7 @@ Upon further investigation, we decided to go with an altered version of this dat
 **Data Set**
 
 | Header | Description | Data Type |
-|----------------|---------------------------------------|------------------|
+|------------------|-------------------------------------|------------------|
 | species | The common name for an individual animal's species (e.g., Bottlenose, Killer whale; orca etc.) | text |
 | id | One or more individual identification numbers assigned to an animal. Note: Not all individual animals have an ID number. If an animal has no number, it is denoted as NA. | text |
 | name | An individual animal's name. Some animals have been known by more than one name. Where possible, the additional name(s) are noted in Notes. | text |
@@ -348,6 +348,43 @@ df_lifespan_comparison %>%
     y = "Transfer History"
   )
 ```
+
+To quantify the difference in lifespan between the two groups, we ran a bootstrap on the difference between the median lifespans.
+
+```{r}
+set.seed(101)
+
+df_ceta_boot <-
+  df_ceta %>%
+  filter(
+    status == "Died",
+    !is.na(death_age),
+  ) %>% 
+  bootstraps(times = 1000) %>%
+  mutate(
+    death_age_difference = map_dbl(
+      splits,
+      function(split_df) {
+        analysis(split_df) %>%
+          summarize(
+            death_age_difference =
+              median(death_age[transfer_count > 0]) - 
+              median(death_age[transfer_count == 0])
+          ) %>%
+          pull(death_age_difference)
+      }
+    )
+  )
+
+df_ceta_boot %>%
+  summarize(
+    estimate = median(death_age_difference),
+    ci_lower = quantile(death_age_difference, 0.025),
+    ci_upper = quantile(death_age_difference, 0.975)
+  ) 
+```
+
+The estimated difference was about 11 years with a 95% bootstrap confidence interval of 8 to 12. This means that we can be fairly confident that cetaceans that are transferred typically live longer than those that don't, since there is not negative or zero contained within the interval.
 
 Since there is no reason we can determine that would make transfers lengthen a cetacean's life, it seems likely that there are still some other covariates in play. This could be the same bias we identified previously, where cetacean's that die young never get transferred. It could also be that cetacean's that are transferred are more likely to be healthy, because they might be checked over before the transfer to ensure that they will be okay during it. However, since the dataset does not include health information, we cannot determine whether this is a factor.
 
