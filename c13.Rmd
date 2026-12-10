@@ -18,6 +18,14 @@ What is the relationship between number of transfers and lifespan of cetaceans i
 
 **Motivation**
 
+The motivating reason for our question is the multiple deaths that occurred after multiple cetaceans were transferred from Marineland Canada to other facilities in August of 2026. Marineland Canada permanently closed to the public in 2024 and attempted to transfer 30 remaining animals, but potential mishandling and the stress of the transfers resulted in 6 of the cetaceans dying shortly after being moved. This created a lot of questions about the ethics of transferring cetaceans and how deaths like those could be mitigated in the future. We are curious whether similar trends can be seen in other transfers to try and determine if Marineland’s situation was severely mishandled on their part, or if the way transfers are conducted as a whole, are an issue.
+
+When Marineland Canada closed in 2024, 30 beluga whales were stranded at the facility with nowhere to go which caused a lot of commotion. There was no longer any funding for their care, and it was run solely through donations at that point, but eventually money started running low and people were worried the only option for them was euthanasia, but luckily through cooperation with other aquariums and facilities they were relocated. The whales were then transported to Shedd Aquarium, SeaWorld San Antonio, Georgia Aquarium, Sea World San Diego, and L'Oceanogràfic in a large-scale transfer (Jacobo, 2026). Initially, the belugas were reported to have been doing well, but weeks to months after their transfers, multiple whales died due to chronic health issues like disease and inflammation of the digestive system, heart, thyroid, adrenal glands, and more (Whale Sanctuary Project, 2026). People were left wondering if the transfer of the animals was to blame, with controversy stirring over whether the right decision was euthanasia (Stechyson, 2026).
+
+We found a dataset that is a census for cetaceans in captivity. It comes from the Captive Cetacean Database which is a database that keeps track of dolphins, belugas, and orcas (Amber Thomas, 2017). It tracks pregnancies which include live births, miscarriages, losses, and unknown outcomes. It keeps track of what cetaceans are surviving and how many have died (CetaBase, 2026).
+
+Upon further investigation, we decided to go with an altered version of this dataset, on TidyTuesday, which is based off an article from The Pudding which utilized a tidied version of the raw Ceta-Base data which was created by Amber Thomas (Amber Thomas, 2017). While the original dataset contains global information about cetaceans, this truncated data set only contains cetaceans in captivity in the United States.
+
 **Data Set**
 
 | Header | Description | Data Type |
@@ -44,6 +52,22 @@ What is the relationship between number of transfers and lifespan of cetaceans i
 | entryDate | The date that an individual animal entered the US captive population. For captive-born animals, this is their birth date or the day they were transferred to a facility in the US. For captured or rescued animals, this is either the date that they were captured/rescued or the day that they were transferred from a foreign facility to a US one. | date |
 
 **Background Information**
+
+The data set obtains information through various sources like the Freedom of Information Act (FOIA), the Marine Mammal Inventory Report (MMIR), organizational press releases, professional journals, forums and message boards, and other public resources. This could introduce some errors or misreported information in the data set due to unofficial sources potentially citing the wrong information, but this is the closest dataset to a complete census of cetaceans in captivity. There is no official record keeping of these animals and their transfers on a global scale, so while potentially imperfect, this data is as close to complete as realistically possible.
+
+Initially, we thought that we would have to do extensive tidying of the data due to many inconsistencies and complications like missing names, mismatched births and deaths, missing years, inconsistent naming conventions for locations, inconsistent species labels, and more. Luckily, a very concise and properly tidied dataset was discovered which we decided to use instead of manually tidying over 18,000 rows of messy and inconsistent information. The correctly wrangled data only has 2,194 rows which is much more manageable to analyze. Originally, we were prepared to limit our analysis to only the beluga whales due to that being a smaller portion of the data and therefore being easier to tidy, but this new data set allows us to include both dolphins and orcas in our project as well.
+
+**Cetacean Transfer Logistics**
+
+There are multiple standards in place to ensure proper handling of live animals, with one standard being the International Air Transport Association’s (IATA) Live Animals Regulations (LAR) which is a global guideline for transporting animals. The Convention on International Trade in Endangered Species of Wild Fauna and Flora (CITES) guidelines also discuss the international transport of certain marine animals and prevent illegal trafficking of endangered species.
+
+Standard cetacean transport can vary from scenario to scenario. Emergencies or standard transport can utilize dry transport where the cetacean is held in place with foam padding until the animal reaches its destination. This type of transport can also use water to help keep the animal’s skin moist if conditions are overly hot. Non-emergency transport and ones intended for releasing the animal can utilize wet transport which involves containing the cetacean in a water-filled box for the duration of travel. Fabric can be used to suspend small cetaceans in water-filled boxes to mimic weightlessness that they would normally experience in water. Any transportation needs to ensure that the animal remains calm and the personnel responsible for its safety must prevent overheating, stress, or physical trauma to keep the transport as success and safe as possible.
+
+Cetaceans must be monitored for the entire length of transport. Before being loaded into a vehicle they need to be analyzed for any signs of acute stress, in which case the veterinarian or biologist can perform necessary treatment for shock, sedation, or even postpone the transfer. During transport they must be carefully analyzed still. Their condition can be assessed by analyzing their tail flukes, dorsal fin, and flippers which allow someone to notice hyperthermia or hypothermia. Skin moisture must also be analyzed on trips that involve dry transport or longer rides.
+
+Physical restraint may be necessary to keep the animal safe during transport, but it must only be done by trained professionals who have a solid understanding of cetacean behavior and what is abnormal and what is safe. Improper restraint could lead to undue stress and potentially even fatal physiologic disturbances.
+
+During wet transport, the cetacean is allowed more freedom of movement, but it must still be restrained to prevent stress or injury. The stretchers and fabric used must have proper padding to prevent friction burns on the animal, and the water must be kept at as close a temperature to the cetacean’s natural environment as possible (Cetacean and pinniped transport best practices, 2022).
 
 **Data Cleaning**
 
