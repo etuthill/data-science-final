@@ -12,12 +12,15 @@ library(rsample)
 library(readr)
 ```
 
+**Data Cleaning**
+
+Before using our data, there was a fair bit of cleaning we had to do. First, there was no direct count of the number of transfers, so we had to determine a way to extract that from the list of transfers. Since transfers was a column of it own, and we found that it was standard for transfers to be separated by the word " to ", we were able to use str_count() to count the number of occurrences. We also determined that status date is the column used for death date on cetacean's that are not alive and still in captivity, so separated that column out so we could used the death year to determine the death age. Additionally, we used the listed birth year and the year the dataset was collected, 2017, to determine the age of dolphins that are still alive. Finally, we knew that we were likely going to do some analysis on Belugas, so we're standardized the name formatting so that it could be easily called.
+
 ```{r}
-guess_encoding("allCetaceanData.csv")
-df_ceta <- read_csv(
-  "allCetaceanData.csv",
-  locale = locale(encoding = "ISO-8859-2")
-  )
+df_ceta <- read_csv("allCetaceanData.csv")
+
+glimpse(df_ceta)
+
 
 df_ceta <-
   df_ceta %>%
@@ -28,13 +31,20 @@ df_ceta <-
   separate(
     statusDate, into = c("statusYear", "statusMonth", "statusDay"), sep = "-") %>%
   mutate(
-    death_age =  as.numeric(statusYear) - as.numeric(birthYear)
+    death_age = case_when(
+      status == "Died" ~ as.numeric(statusYear) - as.numeric(birthYear),
+      TRUE ~ NA_real_
+    )
   ) %>%
-  filter(death_age > -1) %>%
   mutate(
     current_age = case_when(
-      is.na(death_age) ~ 2017 - as.numeric(birthYear)
-  )) %>%
+      status == "Alive" ~ 2017 - as.numeric(birthYear),
+      TRUE ~ NA_real_
+    )
+  ) %>%
+  filter(
+    is.na(death_age) | death_age > -1
+  ) %>%
   mutate(
     species = case_match(
       species, 
@@ -42,113 +52,29 @@ df_ceta <-
       .default = species
     )
   )
-
-view(df_ceta)
-
-
 ```
+
+**Lifespan and Number of Transfers**
+
+We started by investigating the relationship between the number of transfers a cetacean went through and its lifespan. We filtered the data to only look at cetaceans that had already died, as current age of living cetaceans isn't useful for determining overall lifespan. We used a boxplot to examine the distribution of ages at death across different transfer counts.
 
 ```{r}
 
-df_ceta %>%  
-  filter(status %in% c("Alive", "Died")) %>% 
-  ggplot() +
-  geom_jitter(aes(transfer_count, current_age), width = 0.25, 
-              height = 0.1, na.rm = TRUE) +
-  geom_jitter(aes(transfer_count, death_age), width = 0.25, height = 0.1, 
-              na.rm = TRUE) +
-  facet_wrap(~status)
-
-```
-
-```{r}
-
-df_ceta %>%  
-  filter(status == "Died") %>% 
-  ggplot(
-    aes(factor(transfer_count), death_age), na.rm = TRUE) +
-  geom_boxplot() 
-```
-
-```{r}
-df_ceta <- 
-  df_ceta %>% 
-  mutate(
-    # \\d{4} - looks for a 4 digit year
-    # (?!.*\\d{4}) -  make sure 4 digits (\\d{4}) doesn't happen 
-    # anywhere (.*) in the string afterward (?!). Intention is 
-    # to pull the last occurance of 4 digits since transfers are 
-    # chronological in order.
-    last_transfer_year = str_extract(transfers, "\\d{4}(?!.*\\d{4})")
+df_ceta %>%
+  filter(
+    status == "Died",
+  ) %>%
+  ggplot(aes(factor(transfer_count), death_age)) +
+  geom_boxplot() +
+  labs(
+    title = "Lifespan vs. Number of Transfers",
+    x = "Number of Transfers",
+    y = "Lifespan (Years)"
   )
 
-df_ceta <- 
-  df_transfer_years %>% 
-  mutate(
-    years_after_transfer = as.numeric(statusYear) - 
-      as.numeric(last_transfer_year)
-  )
-
-df_ceta %>% 
-  filter(status == "Died", !is.na(years_after_transfer)) %>% 
-  summarize(
-    median_years = median(years_after_transfer),
-    mean_years = mean(years_after_transfer)
-  )
-view(df_ceta)
 ```
 
-```{r}
-
-# pulled from monte carlo assignment
-set.seed(101)
-
-df_ceta_boot <- 
-  df_ceta %>% 
-  filter(status == "Died") %>%
-  filter(!is.na(death_age), !is.na(transfer_count)) %>%
-  bootstraps(times = 1000) %>% 
-  mutate(
-    correlation = map_dbl(
-      splits,
-      function(split_df) {
-        analysis(split_df) %>% 
-          summarize(
-            correlation = cor(transfer_count, death_age, method = "spearman")
-          ) %>% 
-          pull(correlation)
-      }
-    )
-  )
-
-df_ceta_boot %>% 
-  summarise(
-    ci_lower = quantile(correlation, 0.025),
-    ci_upper = quantile(correlation, 0.975)
-  )
-```
-
-```{r}
-df_ceta %>% 
-  filter(status %in% c("Died"), 
-         acquisition != "Unknown", species %in% 
-         c("Beluga","Killer Whale; Orca"), death_age >= 0) %>%
-  ggplot(aes(transfer_count, death_age,color = species)) +
-  geom_jitter( 
-      width = 0.25, height = 0.1, na.rm = TRUE)+
-  facet_wrap(~acquisition)
-```
-
-```{r}
-df_ceta %>% 
-  filter(status %in% c("Died"), 
-         acquisition != "Unknown", acquisition != "Rescue", 
-         species == "Bottlenose", death_age >= 0) %>%
-  ggplot(aes(transfer_count, death_age,color = species)) +
-  geom_jitter( 
-    width = 0.25, height = 0.1, na.rm = TRUE) +
-  facet_wrap(~acquisition) 
-```
+The plot suggests that there's likely a positive relationship between transfer count and lifespan. Cetaceans with more transfers generally seem to have lived longer. To investigate this relationship further, we calculated a Spearman correlation and used bootstrapping with 1,000 resamples to estimate a confidence interval. We used Spearman correlation because we wanted to measure the strength of the relationship between transfer count and lifespan without assuming that the relationship was linear. Spearman uses the ranked values of each variable, making it good for our data, where transfer count is a discrete variable and lifespan could be skewed.
 
 ```{r}
 set.seed(101)
@@ -157,15 +83,13 @@ df_ceta_boot <-
   df_ceta %>%
   filter(
     status == "Died",    
-    acquisition == "Capture",
-    !is.na(death_age),
-    !is.na(transfer_count),
     death_age >= 0
   ) %>%
   bootstraps(times = 1000) %>%
   mutate(
     correlation = map_dbl(
       splits,
+      
       function(split_df) {
         analysis(split_df) %>%
           summarize(
@@ -179,13 +103,19 @@ df_ceta_boot <-
     )
   )
 
-df_ceta_boot %>%
+
+df_ceta_correlation <-
+  df_ceta_boot %>%
   summarize(
     estimate = median(correlation),
     ci_lower = quantile(correlation, 0.025),
     ci_upper = quantile(correlation, 0.975)
-  )
+  ) %>%
+  mutate(species = "All Cetaceans")
+df_ceta_correlation
 ```
+
+The estimated correlation was about 0.45, with a 95% bootstrap confidence interval of about 0.4 to 0.5. This suggests that there is actually a positive association between the number of transfers and age at death. Based on the Marineland Canada case that first got us interested in this question, we decided to run the same process, but this time filtering down to just Belugas, as those were the ones mass transported out. Because this case was after this dataset was compiled, it can give us a frame of reference.
 
 ```{r}
 set.seed(101)
@@ -194,10 +124,7 @@ df_ceta_boot <-
   df_ceta %>%
   filter(
     status == "Died",
-    acquisition == "Capture",
     species == "Beluga",
-    !is.na(death_age),
-    !is.na(transfer_count),
     death_age >= 0
   ) %>% 
   bootstraps(times = 1000) %>%
@@ -223,7 +150,45 @@ df_ceta_boot %>%
     ci_lower = quantile(correlation, 0.025),
     ci_upper = quantile(correlation, 0.975)
   )
+
+df_beluga_correlation <-
+  df_ceta_boot %>%
+  summarize(
+    estimate = median(correlation),
+    ci_lower = quantile(correlation, 0.025),
+    ci_upper = quantile(correlation, 0.975)
+  ) %>%
+  mutate(species = "Beluga")
+
 ```
+
+The estimated correlation was about 0.48, with a 95% bootstrap confidence interval of about 0.28 to 0.69. When plotted against each other, it can be seen that the estimated correlation between Beluga lifespan and transfer count is slightly more positive than it is for all species. However, the confidence interval bounds are significantly wider for belugas, likely due to having a significantly smaller sample, as there are far fewer belugas in captivity than the are, for example, dolphins. Because the confidence interval of the belugas completely encapsulates the confidence interval for all species, it is impossible to determine the difference between the two groups.
+
+```{r}
+df_correlations <-
+  bind_rows(
+    df_ceta_correlation,
+    df_beluga_correlation
+  )
+
+df_correlations %>%
+  ggplot(aes(x = estimate, y = species)) +
+  geom_point(size = 3) +
+  geom_errorbar(
+    aes(xmin = ci_lower, xmax = ci_upper),
+  ) +
+  labs(
+    title = "Transfer Count and Lifespan Correlation",
+    x = "Correlation",
+    y = "Species"
+  )
+```
+
+Overall, this relationship should not be interpreted as evidence that transfers contribute to longer lifespans. Animals that live longer have more time to be transferred,and animals that die at a young age may never have the opportunity to experience a transfer. Additionally, animals that survive one transfer might be more likely to survive the following transfers, as if it is something like stress contributes to their death, they may become used to the process. All this creates a likely bias in the observed relationship.
+
+**Median Lifespan**
+
+Beyond looking at the correlation between number of transfers and lifespan, we thought it would be interesting to investigate how having any number of transfers above zero would impact median lifespan. This would not eliminate the bias of living longer giving more opportunities for transfers, but it would prevent it from being as extreme, as a dolphin who only lives a year or two can still be transferred once, even if it's likely they haven't been transferred ten times.
 
 ```{r}
 set.seed(101)
@@ -233,8 +198,6 @@ df_ceta_boot <-
   filter(
     status == "Died",
     !is.na(death_age),
-    !is.na(transfer_count),
-    death_age >= 4,
     transfer_count > 0
   ) %>% 
   bootstraps(times = 1000) %>%
@@ -251,13 +214,19 @@ df_ceta_boot <-
     )
   )
 
-df_ceta_boot %>%
+df_transferred <-
+  df_ceta_boot %>%
   summarize(
     estimate = median(lifespan_median),
     ci_lower = quantile(lifespan_median, 0.025),
     ci_upper = quantile(lifespan_median, 0.975)
-  )
+  ) %>%
+  mutate(transfer_status = "Transferred")
+
+df_transferred
 ```
+
+We filtered for those who's transfer number was greater than zero, and then ran a bootstrap with 1000 samples on the median length of life. The estimated median was about 18.5 years with a 95% bootstrap confidence interval of 17 to 20. We then ran the same process, but this time filtered for the individuals who had a transfer count of zero.
 
 ```{r}
 set.seed(101)
@@ -267,8 +236,6 @@ df_ceta_boot <-
   filter(
     status == "Died",
     !is.na(death_age),
-    !is.na(transfer_count),
-    death_age >= 4,
     transfer_count == 0
   ) %>% 
   bootstraps(times = 1000) %>%
@@ -285,12 +252,92 @@ df_ceta_boot <-
     )
   )
 
-df_ceta_boot %>%
+df_not_transferred <-
+  df_ceta_boot %>%
   summarize(
     estimate = median(lifespan_median),
     ci_lower = quantile(lifespan_median, 0.025),
     ci_upper = quantile(lifespan_median, 0.975)
+  ) %>%
+  mutate(transfer_status = "No Transfers")
+df_not_transferred
+```
+
+The estimated median was about 8 years with a 95% bootstrap confidence interval of 7 to 9. When compared with the median lifespan of those who are transferred, we can be fairly confident in saying that this shows that those who aren't transferred typically have significantly shorter lifespans. There is no overlap between the confidence intervals, and the gap in estimates is around a decade.
+
+```{r}
+df_lifespan_comparison <-
+  bind_rows(
+    df_transferred,
+    df_not_transferred
+  )
+
+df_lifespan_comparison %>%
+  ggplot(aes(x = estimate, y = transfer_status)) +
+  geom_point(size = 3) +
+  geom_errorbar(
+    aes(xmin = ci_lower, xmax = ci_upper)
+  ) +
+  labs(
+    title = "Median Lifespan by Transfer History",
+    x = "Median Lifespan (Years)",
+    y = "Transfer History"
   )
 ```
 
-Guiding question: How are transfers related to lifespan?
+Since there is no reason we can determine that would make transfers lengthen a cetacean's life, it seems likely that there are still some other covariates in play. This could be the same bias we identified previously, where cetacean's that die young never get transferred. It could also be that cetacean's that are transferred are more likely to be healthy, because they might be checked over before the transfer to ensure that they will be okay during it. However, since the dataset does not include health information, we cannot determine whether this is a factor.
+
+**Further Investigation**
+
+We did, however decide to look at the distribution of ages that transfers happened within our dataset, since each transfer comes with a date.
+
+```{r}
+df_transfer_ages <-
+  df_ceta %>%
+  mutate(
+    transfer_year = str_extract_all(transfers, "\\d{4}")
+  ) %>%
+  unnest(transfer_year) %>%
+  mutate(
+    age_at_transfer = as.numeric(transfer_year) - birthYear
+  )
+
+df_transfer_ages %>%
+  filter(age_at_transfer >= 0) %>%
+  count(age_at_transfer) %>%
+  ggplot(aes(x = age_at_transfer, y = n)) +
+  geom_col() +
+  labs(
+    title = "Number of Transfers by Cetacean Age",
+    x = "Age at Transfer (Years)",
+    y = "Number of Transfers"
+  )
+```
+
+The peak around four to five years old does potentially support the idea that it tends to be healthy individuals who get transferred, but on it's own it is not enough to prove that claim.
+
+It is also worth considering cetaceans that were still alive at the end of the dataset as a potential source of bias. The earliest recorded birth year in the dataset is 1938, meaning that our records cover less than a century of cetacean lifespans. Since many cetacean species can live for 40 to 80 years, many living individuals may not have reached their full lifespans by the end of the dataset in 2017. This creates a limitation when analyzing lifespan, as the previously done analysis only included deceased cetaceans and therefore excluded individuals whose lifespans were still ongoing.
+
+To explore this, the following plot compares the ages at death of deceased cetaceans with the current ages of living cetaceans as of 2017, grouped by transfer count. Although we can't determine the eventual death ages of living individuals, comparing their age distributions gives another perspective on the relationship between transfer history and age.
+
+```{r}
+df_ceta %>%
+  filter(status %in% c("Died", "Alive")) %>%
+  mutate(
+    observed_age = case_when(
+      status == "Died" ~ death_age,
+      status == "Alive" ~ current_age
+    ),
+    status = factor(status, levels = c("Died", "Alive"))
+  ) %>%
+  ggplot(aes(x = factor(transfer_count), y = observed_age)) +
+  geom_boxplot() +
+  facet_wrap(~status) +
+  labs(
+    title = "Age by Transfer Count and Current Status",
+    x = "Number of Transfers",
+    y = "Age (Years)"
+  )
+```
+
+Looking at both living and dead cetaceans, we can see that the trend of increasing age with increasing transfer count still holds. This is consistent with the positive correlation in our prior analysis, suggesting that the relationship is also present among cetaceans that were still alive in 2017. But there is a lot of variation in age within each transfer group, and the number of observations decreases a lot at higher transfer counts. This makes it difficult to draw conclusions about those groups. Also, since the ages of living cetaceans represent their ages in 2017 rather than their eventual lifespans, we cannot directly compare them with the completed lifespans of deceased cetaceans.
