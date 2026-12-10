@@ -30,10 +30,20 @@ df_ceta <-
   mutate(
     death_age =  as.numeric(statusYear) - as.numeric(birthYear)
   ) %>%
+  filter(death_age > -1) %>%
   mutate(
     current_age = case_when(
       is.na(death_age) ~ 2017 - as.numeric(birthYear)
-  ))
+  )) %>%
+  mutate(
+    species = case_match(
+      species, 
+      "Beluga Whale" ~ "Beluga",
+      .default = species
+    )
+  )
+
+view(df_ceta)
 
 
 ```
@@ -61,7 +71,7 @@ df_ceta %>%
 ```
 
 ```{r}
-df_transfer_years <- 
+df_ceta <- 
   df_ceta %>% 
   mutate(
     # \\d{4} - looks for a 4 digit year
@@ -72,14 +82,14 @@ df_transfer_years <-
     last_transfer_year = str_extract(transfers, "\\d{4}(?!.*\\d{4})")
   )
 
-df_transfer_years <- 
+df_ceta <- 
   df_transfer_years %>% 
   mutate(
     years_after_transfer = as.numeric(statusYear) - 
       as.numeric(last_transfer_year)
   )
 
-df_transfer_years %>% 
+df_ceta %>% 
   filter(status == "Died", !is.na(years_after_transfer)) %>% 
   summarize(
     median_years = median(years_after_transfer),
@@ -93,35 +103,194 @@ view(df_ceta)
 # pulled from monte carlo assignment
 set.seed(101)
 
-df_transfer_boot <- 
-  df_transfer_years %>% 
+df_ceta_boot <- 
+  df_ceta %>% 
   filter(status == "Died") %>%
-  filter(!is.na(years_after_transfer)) %>% 
+  filter(!is.na(death_age), !is.na(transfer_count)) %>%
   bootstraps(times = 1000) %>% 
   mutate(
-    median_years = map_dbl(
+    correlation = map_dbl(
       splits,
       function(split_df) {
         analysis(split_df) %>% 
-          summarize(median_years = median(years_after_transfer)) %>% 
-          pull(median_years)
+          summarize(
+            correlation = cor(transfer_count, death_age, method = "spearman")
+          ) %>% 
+          pull(correlation)
       }
     )
   )
 
-df_transfer_boot %>% 
+df_ceta_boot %>% 
   summarise(
-    ci_lower = quantile(median_years, 0.025),
-    ci_upper = quantile(median_years, 0.975)
+    ci_lower = quantile(correlation, 0.025),
+    ci_upper = quantile(correlation, 0.975)
   )
 ```
+
 ```{r}
 df_ceta %>% 
-  filter(status %in% c("Died"), acquisition != "Unknown", species %in% c("Beluga","Killer Whale; Orca"), death_age >= 0) %>%
-  ggplot() +
-  geom_jitter(aes(transfer_count, death_age,color = species), width = 0.25, height = 0.1, 
-              na.rm = TRUE) +
+  filter(status %in% c("Died"), 
+         acquisition != "Unknown", species %in% 
+         c("Beluga","Killer Whale; Orca"), death_age >= 0) %>%
+  ggplot(aes(transfer_count, death_age,color = species)) +
+  geom_jitter( 
+      width = 0.25, height = 0.1, na.rm = TRUE)+
   facet_wrap(~acquisition)
+```
+
+```{r}
+df_ceta %>% 
+  filter(status %in% c("Died"), 
+         acquisition != "Unknown", acquisition != "Rescue", 
+         species == "Bottlenose", death_age >= 0) %>%
+  ggplot(aes(transfer_count, death_age,color = species)) +
+  geom_jitter( 
+    width = 0.25, height = 0.1, na.rm = TRUE) +
+  facet_wrap(~acquisition) 
+```
+
+```{r}
+set.seed(101)
+
+df_ceta_boot <-
+  df_ceta %>%
+  filter(
+    status == "Died",    
+    acquisition == "Capture",
+    !is.na(death_age),
+    !is.na(transfer_count),
+    death_age >= 0
+  ) %>%
+  bootstraps(times = 1000) %>%
+  mutate(
+    correlation = map_dbl(
+      splits,
+      function(split_df) {
+        analysis(split_df) %>%
+          summarize(
+            correlation = cor(
+              transfer_count,
+              death_age, method = "spearman"
+            )
+          ) %>%
+          pull(correlation)
+      }
+    )
+  )
+
+df_ceta_boot %>%
+  summarize(
+    estimate = median(correlation),
+    ci_lower = quantile(correlation, 0.025),
+    ci_upper = quantile(correlation, 0.975)
+  )
+```
+
+```{r}
+set.seed(101)
+
+df_ceta_boot <-
+  df_ceta %>%
+  filter(
+    status == "Died",
+    acquisition == "Capture",
+    species == "Beluga",
+    !is.na(death_age),
+    !is.na(transfer_count),
+    death_age >= 0
+  ) %>% 
+  bootstraps(times = 1000) %>%
+  mutate(
+    correlation = map_dbl(
+      splits,
+      function(split_df) {
+        analysis(split_df) %>%
+          summarize(
+            correlation = cor(
+              transfer_count,
+              death_age, method = "spearman"
+            )
+          ) %>%
+          pull(correlation)
+      }
+    )
+  )
+
+df_ceta_boot %>%
+  summarize(
+    estimate = median(correlation),
+    ci_lower = quantile(correlation, 0.025),
+    ci_upper = quantile(correlation, 0.975)
+  )
+```
+
+```{r}
+set.seed(101)
+
+df_ceta_boot <-
+  df_ceta %>%
+  filter(
+    status == "Died",
+    !is.na(death_age),
+    !is.na(transfer_count),
+    death_age >= 4,
+    transfer_count > 0
+  ) %>% 
+  bootstraps(times = 1000) %>%
+  mutate(
+    lifespan_median = map_dbl(
+      splits,
+      function(split_df) {
+        analysis(split_df) %>%
+          summarize(
+            lifespan_median = median(death_age)
+          ) %>%
+          pull(lifespan_median)
+      }
+    )
+  )
+
+df_ceta_boot %>%
+  summarize(
+    estimate = median(lifespan_median),
+    ci_lower = quantile(lifespan_median, 0.025),
+    ci_upper = quantile(lifespan_median, 0.975)
+  )
+```
+
+```{r}
+set.seed(101)
+
+df_ceta_boot <-
+  df_ceta %>%
+  filter(
+    status == "Died",
+    !is.na(death_age),
+    !is.na(transfer_count),
+    death_age >= 4,
+    transfer_count == 0
+  ) %>% 
+  bootstraps(times = 1000) %>%
+  mutate(
+    lifespan_median = map_dbl(
+      splits,
+      function(split_df) {
+        analysis(split_df) %>%
+          summarize(
+            lifespan_median = median(death_age)
+          ) %>%
+          pull(lifespan_median)
+      }
+    )
+  )
+
+df_ceta_boot %>%
+  summarize(
+    estimate = median(lifespan_median),
+    ci_lower = quantile(lifespan_median, 0.025),
+    ci_upper = quantile(lifespan_median, 0.975)
+  )
 ```
 
 Guiding question: How are transfers related to lifespan?
